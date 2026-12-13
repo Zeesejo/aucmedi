@@ -105,12 +105,17 @@ def predict_augmenting(model, prediction_generator, n_cycles=10, aggregate="mean
     else : data_aug = prediction_generator.data_aug
     # Multiply sample list for prediction according to number of cycles
     samples_aug = np.repeat(prediction_generator.samples, n_cycles)
+    # Repeat metadata rows in the same order as the corresponding samples.
+    metadata_aug = None
+    if prediction_generator.metadata is not None:
+        metadata_aug = np.repeat(prediction_generator.metadata, n_cycles,
+                                 axis=0)
 
     # Re-initialize DataGenerator for inference
     aug_gen = DataGenerator(samples_aug,
                             path_imagedir=prediction_generator.path_imagedir,
                             labels=None,
-                            metadata=prediction_generator.metadata,
+                            metadata=metadata_aug,
                             batch_size=prediction_generator.batch_size,
                             data_aug=data_aug,
                             seed=prediction_generator.seed,

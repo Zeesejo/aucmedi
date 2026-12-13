@@ -21,6 +21,7 @@
 #-----------------------------------------------------#
 #External libraries
 import unittest
+from unittest.mock import Mock
 import tempfile
 import os
 from PIL import Image
@@ -33,6 +34,43 @@ from aucmedi.ensemble import *
 #-----------------------------------------------------#
 #                  Unittest: Ensemble                 #
 #-----------------------------------------------------#
+class AugmentingMetadataTEST(unittest.TestCase):
+    def test_metadata_stays_aligned_with_augmented_samples(self):
+        metadata = np.array([[10, 11], [20, 21], [30, 31]])
+
+        def loader(sample, path, **kwargs):
+            return np.full((2, 2, 1), int(sample))
+
+        augmentation = Mock()
+        augmentation.apply.side_effect = lambda image: image
+        generator = DataGenerator(["0", "1", "2"], "",
+                                  metadata=metadata, batch_size=2,
+                                  resize=None, standardize_mode=None,
+                                  data_aug=augmentation, loader=loader)
+        model = Mock()
+
+        for n_cycles in (1, 3):
+            with self.subTest(n_cycles=n_cycles):
+                def predict(augmented_generator):
+                    rows = []
+                    for i in range(len(augmented_generator)):
+                        ((images, batch_metadata),) = augmented_generator[i]
+                        sample_ids = images[:, 0, 0, 0].astype(int)
+                        np.testing.assert_array_equal(
+                            batch_metadata, metadata[sample_ids])
+                        rows.extend(batch_metadata)
+                    expected = np.repeat(metadata, n_cycles, axis=0)
+                    np.testing.assert_array_equal(rows, expected)
+                    return np.asarray(rows, dtype=float)
+
+                model.predict.side_effect = predict
+                preds = predict_augmenting(model, generator,
+                                           n_cycles=n_cycles,
+                                           aggregate="mean")
+                np.testing.assert_array_equal(preds, metadata)
+                np.testing.assert_array_equal(generator.metadata, metadata)
+
+
 class EnsembleTEST(unittest.TestCase):
     # Create random imaging and classification data
     @classmethod
